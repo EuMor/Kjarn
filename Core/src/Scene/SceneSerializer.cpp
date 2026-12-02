@@ -456,7 +456,7 @@ namespace Core
                 if (record == "TILE" && m_version >= 3)
                     ok = ParseTile();
                 else if (record == "ENTITY")
-                    ok = (m_version == 4) ? ParseEntityV4()
+                    ok = (m_version >= 4) ? ParseEntityV4()
                     : (m_version == 3) ? ParseEntityV3()
                     : ParseEntityV2();
                 else if (record == "ENTITY_COUNT" && m_version == 2)
@@ -530,6 +530,12 @@ namespace Core
                     return Fail("TILE: color components must be integers 0..255");
                 if (!ParseNumber(m_tokens[6], patInt))
                     return Fail("TILE: pattern must be an integer");
+
+                if (patInt < static_cast<int>(TilePattern::Solid) ||
+                    patInt > static_cast<int>(TilePattern::Water))
+                {
+                    return Fail("TILE: pattern is out of range");
+                }
 
                 pattern = static_cast<TilePattern>(patInt);
             }
@@ -825,7 +831,7 @@ namespace Core
 
         std::string out;
 
-        out += HeaderV4;
+        out += HeaderV5;
         out += '\n';
 
         // Тайлы лежат в unordered_map: сортируем по (y, x), чтобы одна и та же
