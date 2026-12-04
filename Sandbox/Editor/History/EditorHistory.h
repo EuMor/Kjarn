@@ -2,21 +2,27 @@
 #include "Core/Tilemap.h"
 #include <vector>
 #include <unordered_map>
-#include <optional>
 
 namespace Kjarn::Editor {
 
+    // Явное описание изменения одной клетки
+    struct TileChange {
+        int x, y;
+        bool hadTileBefore;   // была ли клетка занята до
+        Core::Tile before;    // если была — какая
+        bool hasTileAfter;    // занята ли после
+        Core::Tile after;     // если занята — какая
+    };
+
+    // Один мазок или одно действие (набор изменений)
     struct Stroke {
-        // Ключ -> Состояние ДО (std::nullopt = клетка была пуста)
-        std::unordered_map<int64_t, std::optional<Core::Tile>> before;
-        // Ключ -> Состояние ПОСЛЕ (std::nullopt = клетка стерта)
-        std::unordered_map<int64_t, std::optional<Core::Tile>> after;
+        std::vector<TileChange> changes;
     };
 
     class EditorHistory {
     public:
         void Push(const Stroke& stroke) {
-            if (stroke.before.empty() && stroke.after.empty()) return;
+            if (stroke.changes.empty()) return;
             m_undoStack.push_back(stroke);
             m_redoStack.clear();
         }
@@ -26,11 +32,10 @@ namespace Kjarn::Editor {
             Stroke stroke = m_undoStack.back();
             m_undoStack.pop_back();
 
-            for (const auto& [key, tileOpt] : stroke.before) {
-                int x, y;
-                Core::Tilemap::UnpackKey(key, x, y);
-                if (tileOpt.has_value()) tilemap.SetTile(x, y, tileOpt.value());
-                else tilemap.EraseTile(x, y);
+            for (auto it = stroke.changes.rbegin(); it != stroke.changes.rend(); ++it) {
+                const auto& ch = *it;
+                if (ch.hadTileBefore) tilemap.SetTile(ch.x, ch.y, ch.before);
+                else tilemap.EraseTile(ch.x, ch.y);
             }
             m_redoStack.push_back(stroke);
         }
@@ -40,11 +45,9 @@ namespace Kjarn::Editor {
             Stroke stroke = m_redoStack.back();
             m_redoStack.pop_back();
 
-            for (const auto& [key, tileOpt] : stroke.after) {
-                int x, y;
-                Core::Tilemap::UnpackKey(key, x, y);
-                if (tileOpt.has_value()) tilemap.SetTile(x, y, tileOpt.value());
-                else tilemap.EraseTile(x, y);
+            for (const auto& ch : stroke.changes) {
+                if (ch.hasTileAfter) tilemap.SetTile(ch.x, ch.y, ch.after);
+                else tilemap.EraseTile(ch.x, ch.y);
             }
             m_undoStack.push_back(stroke);
         }
