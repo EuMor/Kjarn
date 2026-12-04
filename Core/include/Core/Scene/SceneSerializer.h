@@ -12,7 +12,7 @@ namespace Core
     class SceneSerializer
     {
     public:
-        // Пишет KJARN_SCENE_V4. Данные сначала попадают во временный файл
+        // Пишет KJARN_SCENE_V5. Данные сначала попадают во временный файл
         // "<filename>.tmp" и заменяют целевой только после успешной записи,
         // поэтому неудачное сохранение не портит прежний файл.
         static bool Save(
@@ -21,7 +21,7 @@ namespace Core
             std::string* error = nullptr
         );
 
-        // Читает V4, V3 и V2. Сцена scene заменяется только если файл
+        // Читает V5, V4, V3 и V2. Сцена scene заменяется только если файл
         // прочитан целиком и прошёл все проверки; при неудаче она не меняется.
         static bool Load(
             const std::string& filename,

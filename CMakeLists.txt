@@ -40,13 +40,22 @@ add_library(KjarnCore STATIC
     Core/src/Camera.cpp
     Core/src/Scene/Scene.cpp
     Core/src/Scene/SceneSerializer.cpp
-    Core/include/Core/Scene/Scene.h
-    Core/include/Core/Scene/SceneSerializer.h
+
+    Core/include/Core/Application.h
+    Core/include/Core/Camera.h
+    Core/include/Core/Color.h
+    Core/include/Core/IRenderer.h
+    Core/include/Core/IWindow.h
+    Core/include/Core/Physics.h
+    Core/include/Core/Time.h
+
     Core/include/Core/Scene/Entity.h
     Core/include/Core/Scene/EntityId.h
+    Core/include/Core/Scene/Scene.h
+    Core/include/Core/Scene/SceneSerializer.h
     Core/include/Core/Scene/Transform.h
     Core/include/Core/Physics.h
- "Sandbox/Editor/Panels/TopBar.h")
+)
 add_library(Kjarn::Core ALIAS KjarnCore)
 
 target_include_directories(KjarnCore
@@ -66,7 +75,7 @@ target_compile_options(KjarnCore
 add_library(KjarnPlatformWin32 STATIC
     Platform/Win32/Window.cpp
     Platform/Win32/Input.cpp
-  "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h" "Sandbox/Editor/Panels/TopBar.h")
+  "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h")
 
 add_library(Kjarn::PlatformWin32 ALIAS KjarnPlatformWin32)
 
@@ -76,7 +85,9 @@ target_include_directories(KjarnPlatformWin32
         ${CMAKE_CURRENT_SOURCE_DIR}/Core/include
 )
 
-target_compile_definitions(KjarnPlatformWin32 PUBLIC UNICODE _UNICODE NOMINMAX)
+target_compile_definitions(KjarnPlatformWin32
+    PUBLIC UNICODE _UNICODE NOMINMAX
+)
 
 target_link_libraries(KjarnPlatformWin32
     PUBLIC
@@ -94,7 +105,7 @@ target_compile_options(KjarnPlatformWin32
 
 add_library(KjarnRendererGDI STATIC
     Renderer/Win32/GdiRenderer.cpp
- "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h" "Sandbox/Editor/Panels/TopBar.h")
+ "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h")
 
 add_library(Kjarn::RendererGDI ALIAS KjarnRendererGDI)
 
@@ -104,7 +115,9 @@ target_include_directories(KjarnRendererGDI
         ${CMAKE_CURRENT_SOURCE_DIR}/Core/include
 )
 
-target_compile_definitions(KjarnRendererGDI PUBLIC UNICODE _UNICODE NOMINMAX)
+target_compile_definitions(KjarnRendererGDI
+    PUBLIC UNICODE _UNICODE NOMINMAX
+)
 
 target_link_libraries(KjarnRendererGDI
     PUBLIC
@@ -124,13 +137,14 @@ target_compile_options(KjarnRendererGDI
 add_library(KjarnSandboxUI STATIC
     Sandbox/UI/Rendering/UIDrawList.cpp
     Sandbox/UI/Rendering/Win32/GdiUIDrawBackend.cpp
- "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h" "Sandbox/Editor/Panels/TopBar.h")
+ "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h")
 
 add_library(Kjarn::SandboxUI ALIAS KjarnSandboxUI)
 
 target_include_directories(KjarnSandboxUI
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/Core/include
 )
 
 target_link_libraries(KjarnSandboxUI
@@ -150,7 +164,7 @@ target_compile_options(KjarnSandboxUI
 
 add_executable(KjarnSandbox
     Sandbox/main.cpp
- "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/src/Scene/Scene.cpp" "Core/include/Core/Physics.h" "Sandbox/Editor/Panels/TopBar.h")
+ "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/src/Scene/Scene.cpp" "Core/include/Core/Physics.h")
 
 target_link_libraries(KjarnSandbox
     PRIVATE
