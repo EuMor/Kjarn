@@ -9,6 +9,7 @@
 #include "Core/Scene/SceneSerializer.h"
 #include "Editor/Tools/BrushTool.h"
 #include "Editor/History/EditorHistory.h"
+#include "Sandbox/Editor/Panels/TopBar.h"
 
 #include "Platform/Win32/Window.h"
 #include "Platform/Win32/Input.h"
@@ -354,7 +355,7 @@ protected:
     }
 
 private:
-    static constexpr float TopBarHeight = 36.0f;
+    static constexpr float TopBarHeight = Kjarn::Editor::TotalTopHeight;
     static constexpr float BottomBarHeight = 24.0f;
     static constexpr float HierarchyRowHeight = 22.0f;
     static constexpr float CellSize = 100.0f;
@@ -430,50 +431,50 @@ private:
     };
 
     // Структура со всеми кнопками верхней панели
-    struct TopBarLayout {
+    /*struct TopBarLayout {
         UIRect btnSelect, btnBrush, btnEraser;
         UIRect btnRect, btnCircle, btnTri, btnRectTool;;
         UIRect btnAddBlock, btnAddPlayer;
         UIRect btnPlay;
         UIRect btnNew, btnSave, btnLoad;
-    };
+    };*/
 
-    // Вычисляем позиции всех кнопок динамически
-    TopBarLayout GetTopBarLayout(float width) const {
-        TopBarLayout l;
-        float y = 6.0f;
-        float h = 24.0f;
-        float gap = 5.0f;
-        float x = 200.0f; // Отступ от меню "File Edit View"
+    //// Вычисляем позиции всех кнопок динамически
+    //TopBarLayout GetTopBarLayout(float width) const {
+    //    TopBarLayout l;
+    //    float y = 6.0f;
+    //    float h = 24.0f;
+    //    float gap = 5.0f;
+    //    float x = 200.0f; // Отступ от меню "File Edit View"
 
-        // Инструменты
-        l.btnSelect = { x, y, 55.0f, h }; x += 55.0f + gap;
-        l.btnBrush = { x, y, 65.0f, h }; x += 65.0f + gap;
-        l.btnEraser = { x, y, 70.0f, h }; x += 70.0f + 15.0f; // Чуть больше отступ
+    //    // Инструменты
+    //    l.btnSelect = { x, y, 55.0f, h }; x += 55.0f + gap;
+    //    l.btnBrush = { x, y, 65.0f, h }; x += 65.0f + gap;
+    //    l.btnEraser = { x, y, 70.0f, h }; x += 70.0f + 15.0f; // Чуть больше отступ
 
-        // Фигуры
-        l.btnRect = { x, y, 50.0f, h }; x += 50.0f + gap;
-        l.btnCircle = { x, y, 50.0f, h }; x += 50.0f + gap;
-        l.btnTri = { x, y, 50.0f, h }; x += 50.0f + 15.0f;
+    //    // Фигуры
+    //    l.btnRect = { x, y, 50.0f, h }; x += 50.0f + gap;
+    //    l.btnCircle = { x, y, 50.0f, h }; x += 50.0f + gap;
+    //    l.btnTri = { x, y, 50.0f, h }; x += 50.0f + 15.0f;
 
-        // Инструмент Прямоугольник (Рисует тайлы)
-        l.btnRectTool = { x, y, 70.0f, h }; x += 70.0f + 15.0f;
+    //    // Инструмент Прямоугольник (Рисует тайлы)
+    //    l.btnRectTool = { x, y, 70.0f, h }; x += 70.0f + 15.0f;
 
-        // Создание
-        l.btnAddBlock = { x, y, 90.0f, h }; x += 90.0f + gap;
-        l.btnAddPlayer = { x, y, 80.0f, h }; x += 80.0f + 15.0f;
+    //    // Создание
+    //    l.btnAddBlock = { x, y, 90.0f, h }; x += 90.0f + gap;
+    //    l.btnAddPlayer = { x, y, 80.0f, h }; x += 80.0f + 15.0f;
 
-        // Играть (фиксируем чуть правее)
-        l.btnPlay = { x, y, 80.0f, h };
+    //    // Играть (фиксируем чуть правее)
+    //    l.btnPlay = { x, y, 80.0f, h };
 
-        // Кнопки справа (выравнивание по правому краю окна)
-        float rightX = width - 10.0f;
-        l.btnLoad = { rightX - 90.0f, y, 90.0f, h }; rightX -= 90.0f + gap;
-        l.btnSave = { rightX - 90.0f, y, 90.0f, h }; rightX -= 90.0f + gap;
-        l.btnNew = { rightX - 90.0f, y, 90.0f, h };
+    //    // Кнопки справа (выравнивание по правому краю окна)
+    //    float rightX = width - 10.0f;
+    //    l.btnLoad = { rightX - 90.0f, y, 90.0f, h }; rightX -= 90.0f + gap;
+    //    l.btnSave = { rightX - 90.0f, y, 90.0f, h }; rightX -= 90.0f + gap;
+    //    l.btnNew = { rightX - 90.0f, y, 90.0f, h };
 
-        return l;
-    }
+    //    return l;
+    //}
 
 
     Core::ShapeType m_currentShapeType = Core::ShapeType::Rectangle;
@@ -995,85 +996,25 @@ private:
         }
 
         // Если клик был в верхней панели (высота 36), обрабатываем только кнопки UI
-        if (my >= 0.0f && my <= TopBarHeight)
+        if (my >= 0.0f && my <= 40.0f) // Новая высота топбара
         {
-            TopBarLayout layout = GetTopBarLayout(width);
+            auto layout = Kjarn::Editor::TopBar::CalculateLayout(width);
 
-            if (layout.btnSelect.Contains(mx, my)) m_currentTool = EditorTool::Select;
-            if (layout.btnBrush.Contains(mx, my)) m_currentTool = EditorTool::Brush;
-            if (layout.btnEraser.Contains(mx, my)) m_currentTool = EditorTool::Eraser;
+            auto hit = [&](const auto& r) {
+                return mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h;
+                };
 
-            if (layout.btnRect.Contains(mx, my)) m_currentShapeType = Core::ShapeType::Rectangle;
-            if (layout.btnCircle.Contains(mx, my)) m_currentShapeType = Core::ShapeType::Circle;
-            if (layout.btnTri.Contains(mx, my)) m_currentShapeType = Core::ShapeType::Triangle;
+            if (hit(layout.btnSelect))   m_currentTool = EditorTool::Select;
+            if (hit(layout.btnBrush))    m_currentTool = EditorTool::Brush;
+            if (hit(layout.btnEraser))   m_currentTool = EditorTool::Eraser;
+            if (hit(layout.btnRectTool)) m_currentTool = EditorTool::RectBrush;
 
-            if (layout.btnRectTool.Contains(mx, my)) m_currentTool = EditorTool::RectBrush;
+            if (hit(layout.btnNew)) { m_scene.Clear(); m_history = Kjarn::Editor::EditorHistory(); BuildHierarchy(); }
+            if (hit(layout.btnSave)) { SaveScene("level.kjarn"); }
+            if (hit(layout.btnLoad)) { LoadScene("level.kjarn"); }
+            if (hit(layout.btnPlay)) { StartPlayMode(); }
 
-            if (layout.btnNew.Contains(mx, my)) {
-                m_scene.Clear();
-                m_history = Kjarn::Editor::EditorHistory();
-                BuildHierarchy();
-            }
-            if (layout.btnSave.Contains(mx, my)) {
-                SaveScene("level.kjarn");
-            }
-            if (layout.btnLoad.Contains(mx, my)) {
-                LoadScene("level.kjarn");
-            }
-
-            // Кнопка Spawn Player (630 - 710)
-            if (layout.btnAddPlayer.Contains(mx, my)) 
-            {
-                Core::EntityId newId = m_scene.CreateEntity();
-                Core::Entity* newEntity = m_scene.FindEntity(newId);
-                if (newEntity)
-                {
-                    newEntity->width = 40.0f;
-                    newEntity->height = 60.0f;
-                    newEntity->transform.position.x = m_camera.x;
-                    newEntity->transform.position.y = m_camera.y - 200.0f;
-                    newEntity->color = Core::Color(50, 150, 255);
-                    newEntity->shape = Core::ShapeType::Rectangle;
-                    newEntity->isPlayer = true;
-                    newEntity->isStatic = false;
-                    m_selectedEntityIds = { newId };
-                }
-                BuildHierarchy();
-            }
-
-            // Кнопка + Add Block (530 - 620)
-            if (layout.btnAddBlock.Contains(mx, my)) 
-            {
-                Core::EntityId newId = m_scene.CreateEntity();
-                Core::Entity* newEntity = m_scene.FindEntity(newId);
-                if (newEntity)
-                {
-                    newEntity->width = CellSize - 10.0f;
-                    newEntity->height = CellSize - 10.0f;
-                    float gridX = round(m_camera.x / CellSize) * CellSize;
-                    float gridY = round(m_camera.y / CellSize) * CellSize;
-                    newEntity->transform.position.x = gridX + (CellSize - newEntity->width) / 2.0f;
-                    newEntity->transform.position.y = gridY + (CellSize - newEntity->height) / 2.0f;
-                    newEntity->shape = m_currentShapeType;
-
-                    if (m_currentShapeType == Core::ShapeType::Circle)
-                        newEntity->color = Core::Color(220, 80, 80);
-                    else if (m_currentShapeType == Core::ShapeType::Triangle)
-                        newEntity->color = Core::Color(80, 220, 80);
-                    else
-                        newEntity->color = Core::Color(200, 100, 50);
-
-                    m_selectedEntityIds = { newId };
-                }
-                BuildHierarchy();
-            }
-
-            // Кнопка Play/Stop (720 - 800)
-            if (layout.btnPlay.Contains(mx, my)) {
-                StartPlayMode();
-                return;
-            }
-            return;
+            return; // Клик по топбару не идёт в сцену
         }
 
         // Если клик был НЕ в верхней панели, проверяем клики по иерархии
@@ -1299,52 +1240,59 @@ private:
         }
         else
         {
-            // --- СТАНДАРТНЫЙ ИНТЕРФЕЙС ---
-            m_uiDrawList.AddFillRect({ 0.0f, 0.0f, width, TopBarHeight }, panelHeader);
-            m_uiDrawList.AddText({ 14.0f, 9.0f }, "KJARN", accent, 17.0f);
-            m_uiDrawList.AddText({ 100.0f, 11.0f }, "File    Edit    View    Project    Build    Help", text, 13.0f);
+            // --- ВЕРХНЯЯ ПАНЕЛЬ ---
+            auto layout = Kjarn::Editor::TopBar::CalculateLayout(width);
 
-            TopBarLayout layout = GetTopBarLayout(width);
+            // Передаём текущий инструмент как int (0=Select, 1=Brush, 2=Eraser, 4=RectBrush)
+            int toolInt = static_cast<int>(m_currentTool);
+            Kjarn::Editor::TopBar::Draw(m_uiDrawList, layout, toolInt, m_isPlaying, width);
 
-            
-            // Инструменты
-            DrawButton(layout.btnSelect, "Sel (V)", m_currentTool == EditorTool::Select);
-            DrawButton(layout.btnBrush, "Brush (B)", m_currentTool == EditorTool::Brush);
-            DrawButton(layout.btnEraser, "Eraser (E)", m_currentTool == EditorTool::Eraser);
-            DrawButton(layout.btnRectTool, "Rect (R)", m_currentTool == EditorTool::RectBrush);
+            //// --- СТАНДАРТНЫЙ ИНТЕРФЕЙС ---
+            //m_uiDrawList.AddFillRect({ 0.0f, 0.0f, width, TopBarHeight }, panelHeader);
+            //m_uiDrawList.AddText({ 14.0f, 9.0f }, "KJARN", accent, 17.0f);
+            //m_uiDrawList.AddText({ 100.0f, 11.0f }, "File    Edit    View    Project    Build    Help", text, 13.0f);
 
-            // Фигуры
-            m_uiDrawList.AddFillRect({ layout.btnRect.x, layout.btnRect.y, layout.btnRect.w, layout.btnRect.h }, m_currentShapeType == Core::ShapeType::Rectangle ? accent : border);
-            m_uiDrawList.AddText({ layout.btnRect.x + 15.0f, 10.0f }, "Rect", text, 12.0f);
+            //TopBarLayout layout = GetTopBarLayout(width);
 
-            m_uiDrawList.AddFillRect({ layout.btnCircle.x, layout.btnCircle.y, layout.btnCircle.w, layout.btnCircle.h }, m_currentShapeType == Core::ShapeType::Circle ? accent : border);
-            m_uiDrawList.AddText({ layout.btnCircle.x + 10.0f, 10.0f }, "Circle", text, 12.0f);
+            //
+            //// Инструменты
+            //DrawButton(layout.btnSelect, "Sel (V)", m_currentTool == EditorTool::Select);
+            //DrawButton(layout.btnBrush, "Brush (B)", m_currentTool == EditorTool::Brush);
+            //DrawButton(layout.btnEraser, "Eraser (E)", m_currentTool == EditorTool::Eraser);
+            //DrawButton(layout.btnRectTool, "Rect (R)", m_currentTool == EditorTool::RectBrush);
 
-            m_uiDrawList.AddFillRect({ layout.btnTri.x, layout.btnTri.y, layout.btnTri.w, layout.btnTri.h }, m_currentShapeType == Core::ShapeType::Triangle ? accent : border);
-            m_uiDrawList.AddText({ layout.btnTri.x + 15.0f, 10.0f }, "Tri", text, 12.0f);
+            //// Фигуры
+            //m_uiDrawList.AddFillRect({ layout.btnRect.x, layout.btnRect.y, layout.btnRect.w, layout.btnRect.h }, m_currentShapeType == Core::ShapeType::Rectangle ? accent : border);
+            //m_uiDrawList.AddText({ layout.btnRect.x + 15.0f, 10.0f }, "Rect", text, 12.0f);
 
-            // Создание
-            m_uiDrawList.AddFillRect({ layout.btnAddBlock.x, layout.btnAddBlock.y, layout.btnAddBlock.w, layout.btnAddBlock.h }, border);
-            m_uiDrawList.AddText({ layout.btnAddBlock.x + 10.0f, 10.0f }, "+ Add Block", text, 12.0f);
+            //m_uiDrawList.AddFillRect({ layout.btnCircle.x, layout.btnCircle.y, layout.btnCircle.w, layout.btnCircle.h }, m_currentShapeType == Core::ShapeType::Circle ? accent : border);
+            //m_uiDrawList.AddText({ layout.btnCircle.x + 10.0f, 10.0f }, "Circle", text, 12.0f);
 
-            m_uiDrawList.AddFillRect({ layout.btnAddPlayer.x, layout.btnAddPlayer.y, layout.btnAddPlayer.w, layout.btnAddPlayer.h }, { 50, 150, 255, 255 });
-            m_uiDrawList.AddText({ layout.btnAddPlayer.x + 10.0f, 10.0f }, "+ Player", text, 12.0f);
+            //m_uiDrawList.AddFillRect({ layout.btnTri.x, layout.btnTri.y, layout.btnTri.w, layout.btnTri.h }, m_currentShapeType == Core::ShapeType::Triangle ? accent : border);
+            //m_uiDrawList.AddText({ layout.btnTri.x + 15.0f, 10.0f }, "Tri", text, 12.0f);
 
-            // PLAY / STOP
-            m_uiDrawList.AddFillRect({ layout.btnPlay.x, layout.btnPlay.y, layout.btnPlay.w, layout.btnPlay.h }, m_isPlaying ? Kjarn::UI::UIColor{ 200, 60, 60, 255 } : Kjarn::UI::UIColor{ 80, 180, 80, 255 });
-            m_uiDrawList.AddText({ layout.btnPlay.x + 20.0f, 10.0f }, m_isPlaying ? "■ STOP" : "▶ PLAY", text, 12.0f);
+            //// Создание
+            //m_uiDrawList.AddFillRect({ layout.btnAddBlock.x, layout.btnAddBlock.y, layout.btnAddBlock.w, layout.btnAddBlock.h }, border);
+            //m_uiDrawList.AddText({ layout.btnAddBlock.x + 10.0f, 10.0f }, "+ Add Block", text, 12.0f);
 
-            // Кнопки справа (New, Save, Load)
-            m_uiDrawList.AddFillRect({ layout.btnNew.x, layout.btnNew.y, layout.btnNew.w, layout.btnNew.h }, border);
-            m_uiDrawList.AddText({ layout.btnNew.x + 10.0f, 10.0f }, "New Scene", text, 12.0f);
+            //m_uiDrawList.AddFillRect({ layout.btnAddPlayer.x, layout.btnAddPlayer.y, layout.btnAddPlayer.w, layout.btnAddPlayer.h }, { 50, 150, 255, 255 });
+            //m_uiDrawList.AddText({ layout.btnAddPlayer.x + 10.0f, 10.0f }, "+ Player", text, 12.0f);
 
-            m_uiDrawList.AddFillRect({ layout.btnSave.x, layout.btnSave.y, layout.btnSave.w, layout.btnSave.h }, border);
-            m_uiDrawList.AddText({ layout.btnSave.x + 25.0f, 10.0f }, "Save", text, 12.0f);
+            //// PLAY / STOP
+            //m_uiDrawList.AddFillRect({ layout.btnPlay.x, layout.btnPlay.y, layout.btnPlay.w, layout.btnPlay.h }, m_isPlaying ? Kjarn::UI::UIColor{ 200, 60, 60, 255 } : Kjarn::UI::UIColor{ 80, 180, 80, 255 });
+            //m_uiDrawList.AddText({ layout.btnPlay.x + 20.0f, 10.0f }, m_isPlaying ? "■ STOP" : "▶ PLAY", text, 12.0f);
 
-            m_uiDrawList.AddFillRect({ layout.btnLoad.x, layout.btnLoad.y, layout.btnLoad.w, layout.btnLoad.h }, border);
-            m_uiDrawList.AddText({ layout.btnLoad.x + 25.0f, 10.0f }, "Load", text, 12.0f);
+            //// Кнопки справа (New, Save, Load)
+            //m_uiDrawList.AddFillRect({ layout.btnNew.x, layout.btnNew.y, layout.btnNew.w, layout.btnNew.h }, border);
+            //m_uiDrawList.AddText({ layout.btnNew.x + 10.0f, 10.0f }, "New Scene", text, 12.0f);
 
-            m_uiDrawList.AddLine({ 0.0f, TopBarHeight }, { width, TopBarHeight }, border);
+            //m_uiDrawList.AddFillRect({ layout.btnSave.x, layout.btnSave.y, layout.btnSave.w, layout.btnSave.h }, border);
+            //m_uiDrawList.AddText({ layout.btnSave.x + 25.0f, 10.0f }, "Save", text, 12.0f);
+
+            //m_uiDrawList.AddFillRect({ layout.btnLoad.x, layout.btnLoad.y, layout.btnLoad.w, layout.btnLoad.h }, border);
+            //m_uiDrawList.AddText({ layout.btnLoad.x + 25.0f, 10.0f }, "Load", text, 12.0f);
+
+            //m_uiDrawList.AddLine({ 0.0f, TopBarHeight }, { width, TopBarHeight }, border);
 
             m_uiDrawList.AddFillRect({ 0.0f, TopBarHeight, leftPanelWidth, height - TopBarHeight - BottomBarHeight }, panel);
             m_uiDrawList.AddFillRect({ 0.0f, TopBarHeight, leftPanelWidth, 32.0f }, panelHeader);
@@ -1504,26 +1452,26 @@ private:
     }
 
     // Хелпер для отрисовки кнопок с Hover-эффектом
-    void DrawButton(UIRect rect, const std::string& text, bool isActive) {
-        float mx, my;
-        Core::Input::GetMousePosition(mx, my);
+    //void DrawButton(UIRect rect, const std::string& text, bool isActive) {
+    //    float mx, my;
+    //    Core::Input::GetMousePosition(mx, my);
 
-        Kjarn::UI::UIColor bgColor = { 65, 69, 78, 255 }; // Обычный фон (border)
-        if (isActive) bgColor = { 85, 145, 220, 255 };    // Активный (accent)
-        if (rect.Contains(mx, my)) {
-            // Если мышь наведена, делаем цвет светлее на 20%
-            bgColor.r = std::min(255, bgColor.r + 30);
-            bgColor.g = std::min(255, bgColor.g + 30);
-            bgColor.b = std::min(255, bgColor.b + 30);
-        }
+    //    Kjarn::UI::UIColor bgColor = { 65, 69, 78, 255 }; // Обычный фон (border)
+    //    if (isActive) bgColor = { 85, 145, 220, 255 };    // Активный (accent)
+    //    if (rect.Contains(mx, my)) {
+    //        // Если мышь наведена, делаем цвет светлее на 20%
+    //        bgColor.r = std::min(255, bgColor.r + 30);
+    //        bgColor.g = std::min(255, bgColor.g + 30);
+    //        bgColor.b = std::min(255, bgColor.b + 30);
+    //    }
 
-        m_uiDrawList.AddFillRect({ rect.x, rect.y, rect.w, rect.h }, bgColor);
+    //    m_uiDrawList.AddFillRect({ rect.x, rect.y, rect.w, rect.h }, bgColor);
 
-        // Центрируем текст (грубо, по 6 пикселей на символ)
-        float textW = text.length() * 6.0f;
-        float textX = rect.x + (rect.w - textW) / 2.0f;
-        m_uiDrawList.AddText({ textX, rect.y + 6.0f }, text, { 220, 223, 230, 255 }, 12.0f);
-    }
+    //    // Центрируем текст (грубо, по 6 пикселей на символ)
+    //    float textW = text.length() * 6.0f;
+    //    float textX = rect.x + (rect.w - textW) / 2.0f;
+    //    m_uiDrawList.AddText({ textX, rect.y + 6.0f }, text, { 220, 223, 230, 255 }, 12.0f);
+    //}
 
     void ModifySelectedEntities(float dx, float dy, float dw, float dh) {
         for (auto id : m_selectedEntityIds) {
