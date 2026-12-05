@@ -17,6 +17,7 @@ namespace Core
         void Run();
 
     protected:
+        virtual bool OnPrepareFrame(){ return true;}
         virtual void OnUpdate(float deltaTime) = 0;
         virtual void OnRender() = 0;
 

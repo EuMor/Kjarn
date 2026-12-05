@@ -53,6 +53,39 @@ public:
     }
 
 protected:
+
+    bool OnPrepareFrame() override
+    {
+        auto* window =
+            dynamic_cast<Core::Window*>(&GetWindow());
+
+        auto* renderer =
+            dynamic_cast<Renderer::Win32::GdiRenderer*>(
+                &GetRenderer()
+                );
+
+        if (!window || !renderer)
+            return false;
+
+        const int width = window->GetWidth();
+        const int height = window->GetHeight();
+
+        HDC backDC = nullptr;
+
+        if (width > 0 && height > 0)
+        {
+            backDC = window->GetBackBufferDC();
+        }
+
+        renderer->SetRenderTarget(
+            backDC,
+            width,
+            height
+        );
+
+        return backDC != nullptr;
+    }
+
     void OnUpdate(float deltaTime) override
     {
         if (m_showStartupMenu)
@@ -210,34 +243,105 @@ protected:
     void OnRender() override
     {
         auto& renderer = GetRenderer();
-        auto* window = dynamic_cast<Core::Window*>(&GetWindow());
-        if (!window) return;
 
-        HDC backDC = window->GetBackBufferDC();
+        auto* gdiRenderer =
+            dynamic_cast<Renderer::Win32::GdiRenderer*>(
+                &renderer
+                );
 
-        // 1. Начинаем кадр (заливка фона)
-        renderer.BeginFrame();
+        if (!gdiRenderer)
+            return;
 
-        // 2. 3D-растеризатор — рисуем в буфер
+        HDC backDC =
+            gdiRenderer->GetFrameDeviceContext();
+
+        if (!backDC)
+            return;
+
+        // GAPI test viewport.
+        if (!m_showStartupMenu)
         {
-            int vpX = (int)GetLeftPanelWidth();
-            int vpY = (int)TopBarHeight;
-            int vpW = (int)(window->GetWidth() - GetLeftPanelWidth() - std::min(280.0f, window->GetWidth() * 0.30f));
-            int vpH = (int)(window->GetHeight() - TopBarHeight - BottomBarHeight);
+            const int vpX =
+                static_cast<int>(GetLeftPanelWidth());
 
-            m_softwareRasterizer.Resize(vpW, vpH);
-            m_softwareRasterizer.Clear(GAPI::Color32(20, 22, 26));
+            const int vpY =
+                static_cast<int>(TopBarHeight);
 
-            GAPI::ScreenVertex v0{ vpW * 0.5f, 50.0f, 0.5f, GAPI::Color32(255, 80, 80) };
-            GAPI::ScreenVertex v1{ 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 255, 80) };
-            GAPI::ScreenVertex v2{ vpW - 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 80, 80) };
+            const int vpW = static_cast<int>(
+                renderer.GetWidth()
+                - GetLeftPanelWidth()
+                - std::min(
+                    280.0f,
+                    renderer.GetWidth() * 0.30f
+                )
+                );
 
-            m_softwareRasterizer.FillTriangle(v0, v1, v2);
+            const int vpH = static_cast<int>(
+                renderer.GetHeight()
+                - TopBarHeight
+                - BottomBarHeight
+                );
 
-            // Смещаем вьюпорт и блитим в буфер
-            SetViewportOrgEx(backDC, vpX, vpY, nullptr);
-            GAPI::BlitToWindow(backDC, m_softwareRasterizer);
-            SetViewportOrgEx(backDC, 0, 0, nullptr);
+            if (vpW > 0 && vpH > 0)
+            {
+                m_softwareRasterizer.Resize(vpW, vpH);
+
+                m_softwareRasterizer.Clear(
+                    GAPI::Color32(20, 22, 26)
+                );
+
+                GAPI::ScreenVertex v0{
+                    vpW * 0.5f,
+                    vpH * 0.15f,
+                    0.5f,
+                    GAPI::Color32(255, 80, 80)
+                };
+
+                GAPI::ScreenVertex v1{
+                    vpW * 0.15f,
+                    vpH * 0.85f,
+                    0.5f,
+                    GAPI::Color32(80, 255, 80)
+                };
+
+                GAPI::ScreenVertex v2{
+                    vpW * 0.85f,
+                    vpH * 0.85f,
+                    0.5f,
+                    GAPI::Color32(80, 80, 255)
+                };
+
+                m_softwareRasterizer.FillTriangle(
+                    v0, v1, v2
+                );
+
+                const int savedDC = SaveDC(backDC);
+
+                if (savedDC != 0)
+                {
+                    IntersectClipRect(
+                        backDC,
+                        vpX,
+                        vpY,
+                        vpX + vpW,
+                        vpY + vpH
+                    );
+
+                    SetViewportOrgEx(
+                        backDC,
+                        vpX,
+                        vpY,
+                        nullptr
+                    );
+
+                    GAPI::BlitToWindow(
+                        backDC,
+                        m_softwareRasterizer
+                    );
+
+                    RestoreDC(backDC, savedDC);
+                }
+            }
         }
 
         // 3. 2D-сцена (сетка, тайлы, сущности)
@@ -389,15 +493,8 @@ protected:
 
         
 
-        // 4. UI (в тот же буфер)
         BuildEditorUI();
         m_uiBackend.Submit(m_uiDrawList);
-
-        // 5. Конец кадра
-        renderer.EndFrame();
-
-        // 6. Показ буфера на экране — ОДИН раз
-        window->Present();
         
     }
 

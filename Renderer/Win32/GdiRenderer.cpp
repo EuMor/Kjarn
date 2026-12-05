@@ -1,62 +1,66 @@
-
 #include "Renderer/Win32/GdiRenderer.h"
 
 namespace Renderer::Win32
 {
-    GdiRenderer::GdiRenderer(HDC backBufferDC, int width, int height)
-        : m_width(width), m_height(height)
+    GdiRenderer::GdiRenderer(
+        HDC backBufferDC,
+        int width,
+        int height
+    )
     {
-        m_memDC = CreateCompatibleDC(backBufferDC);
-        m_memBitmap = CreateCompatibleBitmap(backBufferDC, width, height);
-        m_oldBitmap = (HBITMAP)SelectObject(m_memDC, m_memBitmap);
+        SetRenderTarget(
+            backBufferDC,
+            width,
+            height
+        );
     }
 
-    GdiRenderer::~GdiRenderer() {
-        if (m_memDC) {
-            SelectObject(m_memDC, m_oldBitmap);
-            DeleteObject(m_memBitmap);
-            DeleteDC(m_memDC);
-        }
-    }
-
-    void GdiRenderer::ReleaseBackBuffer()
+    void GdiRenderer::SetRenderTarget(
+        HDC backBufferDC,
+        int width,
+        int height
+    )
     {
-        m_frameReady = false;
-
-        if (m_memDC != nullptr)
-        {
-            if (m_oldBitmap != nullptr)
-                SelectObject(m_memDC, m_oldBitmap);
-
-            if (m_memBitmap != nullptr)
-                DeleteObject(m_memBitmap);
-
-            DeleteDC(m_memDC);
-        }
-
-        m_memDC = nullptr;
-        m_memBitmap = nullptr;
-        m_oldBitmap = nullptr;
-    }
-
-    void GdiRenderer::BeginFrame() {
-        m_frameReady = true;
-        // Заливаем фон (тёмный)
-        HBRUSH bgBrush = CreateSolidBrush(RGB(20, 22, 26));
-        RECT rc = { 0, 0, m_width, m_height };
-        FillRect(m_memDC, &rc, bgBrush);
-        DeleteObject(bgBrush);
-    }
-    void GdiRenderer::EndFrame() {
-        m_frameReady = false;
-        // Ничего не делаем — копирование в окно делает Window::Present()
-    }
-
-    void GdiRenderer::Resize(int width, int height) {
-        if (width == m_width && height == m_height) return;
+        m_memDC = backBufferDC;
         m_width = width;
         m_height = height;
-        // Пересоздать буфер...
+        m_frameReady = false;
+    }
+
+    void GdiRenderer::BeginFrame()
+    {
+        m_frameReady =
+            m_memDC != nullptr &&
+            m_width > 0 &&
+            m_height > 0;
+
+        if (!m_frameReady)
+            return;
+
+        HBRUSH bgBrush =
+            CreateSolidBrush(RGB(20, 22, 26));
+
+        if (!bgBrush)
+        {
+            m_frameReady = false;
+            return;
+        }
+
+        RECT rect{
+            0,
+            0,
+            m_width,
+            m_height
+        };
+
+        FillRect(m_memDC, &rect, bgBrush);
+
+        DeleteObject(bgBrush);
+    }
+
+    void GdiRenderer::EndFrame()
+    {
+        m_frameReady = false;
     }
 
     void GdiRenderer::DrawRect(
@@ -105,6 +109,12 @@ namespace Renderer::Win32
     }
 
     void GdiRenderer::DrawCircle(const Core::Camera& camera, float x, float y, float width, float height, Core::Color color) {
+        if (!m_frameReady ||
+            width <= 0.0f ||
+            height <= 0.0f)
+        {
+            return;
+        }
         float screenX, screenY;
         camera.WorldToScreen(x, y, (float)m_width, (float)m_height, screenX, screenY);
         float w = width * camera.zoom;
@@ -116,7 +126,6 @@ namespace Renderer::Win32
         // Рисуем круг без обводки (используем NULL_PEN для скорости)
         HPEN pen = (HPEN)GetStockObject(NULL_PEN);
         HPEN oldPen = (HPEN)SelectObject(m_memDC, pen);
-
         Ellipse(m_memDC, (int)screenX, (int)screenY, (int)(screenX + w), (int)(screenY + h));
 
         SelectObject(m_memDC, oldBrush);
@@ -125,6 +134,12 @@ namespace Renderer::Win32
     }
 
     void GdiRenderer::DrawTriangle(const Core::Camera& camera, float x, float y, float width, float height, Core::Color color) {
+        if (!m_frameReady ||
+            width <= 0.0f ||
+            height <= 0.0f)
+        {
+            return;
+        }
         float screenX, screenY;
         camera.WorldToScreen(x, y, (float)m_width, (float)m_height, screenX, screenY);
         float w = width * camera.zoom;
@@ -140,7 +155,6 @@ namespace Renderer::Win32
         points[0] = { (LONG)(screenX + w / 2.0f), (LONG)screenY };               // Верхушка
         points[1] = { (LONG)screenX,              (LONG)(screenY + h) };          // Левый нижний
         points[2] = { (LONG)(screenX + w),        (LONG)(screenY + h) };          // Правый нижний
-
         Polygon(m_memDC, points, 3);
 
         SelectObject(m_memDC, oldBrush);
@@ -150,6 +164,8 @@ namespace Renderer::Win32
 
     
     void GdiRenderer::DrawLine(const Core::Camera& camera, float x1, float y1, float x2, float y2, Core::Color color) {
+        if (!m_frameReady)
+            return;
         float sx1, sy1, sx2, sy2;
         camera.WorldToScreen(x1, y1, (float)m_width, (float)m_height, sx1, sy1);
         camera.WorldToScreen(x2, y2, (float)m_width, (float)m_height, sx2, sy2);

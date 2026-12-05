@@ -35,18 +35,26 @@ namespace Core
     {
         Time::Update();
 
-        const float deltaTime = Time::GetDeltaTime();
+        const float deltaTime =
+            Time::GetDeltaTime();
 
         m_window.PollEvents();
 
         if (m_window.ShouldClose())
             return;
 
-        OnUpdate(deltaTime);
+        if (OnPrepareFrame())
+        {
+            OnUpdate(deltaTime);
 
-        m_renderer.BeginFrame();
-        OnRender();
-        m_renderer.EndFrame();
+            m_renderer.BeginFrame();
+
+            OnRender();
+
+            m_renderer.EndFrame();
+
+            m_window.PresentFrame();
+        }
 
         Input::Update();
 
