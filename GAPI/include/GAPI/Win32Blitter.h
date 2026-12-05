@@ -7,8 +7,11 @@ namespace GAPI {
     // ¬ыводит цветовой буфер растеризатора в окно через GDI StretchDIBits.
     // Ёто единственное место, где 3D-рендер касаетс€ GDI.
     inline void BlitToWindow(HDC hdc, const Rasterizer& raster) {
+        if (hdc == nullptr || !raster.IsValid()) return;
+
         int w = raster.GetWidth();
         int h = raster.GetHeight();
+
         if (w <= 0 || h <= 0) return;
 
         // GDI ожидает BGRA (little-endian), а у нас Color32 = RGBA.
