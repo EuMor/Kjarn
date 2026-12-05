@@ -21,6 +21,9 @@
 
 #include "Core/Physics.h"
 
+#include "GAPI/Rasterizer.h"
+#include "GAPI/Win32Blitter.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -36,11 +39,15 @@ public:
     SandboxApplication(
         Core::IWindow& window,
         Core::IRenderer& renderer,
-        Kjarn::UI::IUIDrawBackend& uiBackend
+        Kjarn::UI::IUIDrawBackend& uiBackend,
+        HWND hwnd
+
     )
         : Core::Application(window, renderer)
         , m_uiBackend(uiBackend)
+        , m_hwnd(hwnd)
     {
+        
         // При запуске показываем меню создания сетки
         m_showStartupMenu = true;
     }
@@ -202,7 +209,42 @@ protected:
 
     void OnRender() override
     {
+
         auto& renderer = GetRenderer();
+        const float height = (float)renderer.GetHeight();
+        const float rightPanelWidth = std::min(280.0f, (float)renderer.GetWidth() * 0.30f);
+        const float rightPanelX = std::max(GetLeftPanelWidth(), (float)renderer.GetWidth() - rightPanelWidth);
+
+        // === ТЕСТОВЫЙ 3D-РЕНДЕР ===
+        {
+            // Размер вьюпорта (между левой и правой панелями)
+            int vpX = (int)GetLeftPanelWidth();
+            int vpY = (int)TopBarHeight;
+            int vpW = (int)(rightPanelX - GetLeftPanelWidth());
+            int vpH = (int)(height - TopBarHeight - BottomBarHeight);
+
+            m_softwareRasterizer.Resize(vpW, vpH);
+            m_softwareRasterizer.Clear(GAPI::Color32(20, 22, 26));
+
+            // Простейший треугольник в screen space
+            GAPI::ScreenVertex v0{ vpW * 0.5f, 50.0f, 0.5f, GAPI::Color32(255, 80, 80) };
+            GAPI::ScreenVertex v1{ 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 255, 80) };
+            GAPI::ScreenVertex v2{ vpW - 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 80, 255) };
+
+            m_softwareRasterizer.FillTriangle(v0, v1, v2);
+
+            // Вывести в окно
+            // Нужен HDC — берём его из окна
+            HWND hwnd = m_hwnd;
+            HDC hdc = GetDC(hwnd);
+            if (hdc) {
+                // Сдвигаем вывод в область вьюпорта
+                SetViewportOrgEx(hdc, vpX, vpY, nullptr);
+                GAPI::BlitToWindow(hdc, m_softwareRasterizer);
+                SetViewportOrgEx(hdc, 0, 0, nullptr);
+                ReleaseDC(hwnd, hdc);
+            }
+        }
 
         if (!m_showStartupMenu)
         {
@@ -350,18 +392,23 @@ protected:
             }
         }
 
+        
+
         BuildEditorUI();
         m_uiBackend.Submit(m_uiDrawList);
+
+        
     }
 
 private:
+    HWND m_hwnd = nullptr;
     static constexpr float TopBarHeight = Kjarn::Editor::TotalTopHeight;
     static constexpr float BottomBarHeight = 24.0f;
     static constexpr float HierarchyRowHeight = 22.0f;
     static constexpr float CellSize = 100.0f;
 
     int m_gridRadius = 10;
-
+    GAPI::Rasterizer m_softwareRasterizer{ 800, 600 };
     // Состояния меню создания сетки
     bool m_showStartupMenu = true;
 
@@ -996,7 +1043,7 @@ private:
         }
 
         // Если клик был в верхней панели (высота 36), обрабатываем только кнопки UI
-        if (my >= 0.0f && my <= 40.0f) // Новая высота топбара
+        if (my >= 0.0f && my <= Kjarn::Editor::TotalTopHeight) // Новая высота топбара
         {
             auto layout = Kjarn::Editor::TopBar::CalculateLayout(width);
 
@@ -1026,20 +1073,15 @@ private:
         if (!Core::Input::IsLeftMouseButtonPressed())
             return;
 
-        float mouseX = 0.0f;
-        float mouseY = 0.0f;
+        float mx, my;
+        Core::Input::GetMousePosition(mx, my);
+        auto layout = Kjarn::Editor::TopBar::CalculateLayout((float)GetRenderer().GetWidth());
 
-        Core::Input::GetMousePosition(mouseX, mouseY);
-
-        // Обрабатываем только кнопку STOP.
-        if (mouseX >= 720.0f &&
-            mouseX <= 800.0f &&
-            mouseY >= 6.0f &&
-            mouseY <= 30.0f)
+        if (mx >= layout.btnPlay.x && mx <= layout.btnPlay.x + layout.btnPlay.w &&
+            my >= layout.btnPlay.y && my <= layout.btnPlay.y + layout.btnPlay.h)
         {
             StopPlayMode();
         }
-
     }
 
     void BuildHierarchy()
@@ -1507,7 +1549,7 @@ int main()
     Renderer::Win32::GdiRenderer renderer(window.GetNativeHandle());
     Kjarn::UI::Win32::GdiUIDrawBackend uiBackend(renderer);
 
-    SandboxApplication application(window, renderer, uiBackend);
+    SandboxApplication application(window, renderer, uiBackend, window.GetNativeHandle());
     application.Run();
 
     return 0;

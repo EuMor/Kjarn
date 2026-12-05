@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.20)
 
 project(Kjarn
@@ -12,22 +11,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(NOT WIN32)
-    message(FATAL_ERROR
-        "The current Kjarn platform layer supports Windows only."
-    )
+    message(FATAL_ERROR "The current Kjarn platform layer supports Windows only.")
 endif()
 
 if(MSVC)
-    set(KJARN_COMPILE_OPTIONS
-        /W4
-        /permissive-
-    )
+    set(KJARN_COMPILE_OPTIONS /W4 /permissive-)
 else()
-    set(KJARN_COMPILE_OPTIONS
-        -Wall
-        -Wextra
-        -Wpedantic
-    )
+    set(KJARN_COMPILE_OPTIONS -Wall -Wextra -Wpedantic)
 endif()
 
 # --------------------------------------------------
@@ -40,21 +30,6 @@ add_library(KjarnCore STATIC
     Core/src/Camera.cpp
     Core/src/Scene/Scene.cpp
     Core/src/Scene/SceneSerializer.cpp
-
-    Core/include/Core/Application.h
-    Core/include/Core/Camera.h
-    Core/include/Core/Color.h
-    Core/include/Core/IRenderer.h
-    Core/include/Core/IWindow.h
-    Core/include/Core/Physics.h
-    Core/include/Core/Time.h
-
-    Core/include/Core/Scene/Entity.h
-    Core/include/Core/Scene/EntityId.h
-    Core/include/Core/Scene/Scene.h
-    Core/include/Core/Scene/SceneSerializer.h
-    Core/include/Core/Scene/Transform.h
-    Core/include/Core/Physics.h
 )
 add_library(Kjarn::Core ALIAS KjarnCore)
 
@@ -64,9 +39,7 @@ target_include_directories(KjarnCore
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_compile_options(KjarnCore
-    PRIVATE ${KJARN_COMPILE_OPTIONS}
-)
+target_compile_options(KjarnCore PRIVATE ${KJARN_COMPILE_OPTIONS})
 
 # --------------------------------------------------
 # Win32 Platform
@@ -75,8 +48,7 @@ target_compile_options(KjarnCore
 add_library(KjarnPlatformWin32 STATIC
     Platform/Win32/Window.cpp
     Platform/Win32/Input.cpp
-  "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h")
-
+)
 add_library(Kjarn::PlatformWin32 ALIAS KjarnPlatformWin32)
 
 target_include_directories(KjarnPlatformWin32
@@ -85,9 +57,7 @@ target_include_directories(KjarnPlatformWin32
         ${CMAKE_CURRENT_SOURCE_DIR}/Core/include
 )
 
-target_compile_definitions(KjarnPlatformWin32
-    PUBLIC UNICODE _UNICODE NOMINMAX
-)
+target_compile_definitions(KjarnPlatformWin32 PUBLIC UNICODE _UNICODE NOMINMAX)
 
 target_link_libraries(KjarnPlatformWin32
     PUBLIC
@@ -95,9 +65,7 @@ target_link_libraries(KjarnPlatformWin32
         user32
 )
 
-target_compile_options(KjarnPlatformWin32
-    PRIVATE ${KJARN_COMPILE_OPTIONS}
-)
+target_compile_options(KjarnPlatformWin32 PRIVATE ${KJARN_COMPILE_OPTIONS})
 
 # --------------------------------------------------
 # GDI Renderer
@@ -105,8 +73,7 @@ target_compile_options(KjarnPlatformWin32
 
 add_library(KjarnRendererGDI STATIC
     Renderer/Win32/GdiRenderer.cpp
- "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h")
-
+)
 add_library(Kjarn::RendererGDI ALIAS KjarnRendererGDI)
 
 target_include_directories(KjarnRendererGDI
@@ -115,9 +82,7 @@ target_include_directories(KjarnRendererGDI
         ${CMAKE_CURRENT_SOURCE_DIR}/Core/include
 )
 
-target_compile_definitions(KjarnRendererGDI
-    PUBLIC UNICODE _UNICODE NOMINMAX
-)
+target_compile_definitions(KjarnRendererGDI PUBLIC UNICODE _UNICODE NOMINMAX)
 
 target_link_libraries(KjarnRendererGDI
     PUBLIC
@@ -126,9 +91,21 @@ target_link_libraries(KjarnRendererGDI
         user32
 )
 
-target_compile_options(KjarnRendererGDI
-    PRIVATE ${KJARN_COMPILE_OPTIONS}
+target_compile_options(KjarnRendererGDI PRIVATE ${KJARN_COMPILE_OPTIONS})
+
+# --------------------------------------------------
+# GAPI (Software Rasterizer)
+# --------------------------------------------------
+
+add_library(GAPI STATIC
+    GAPI/src/Rasterizer.cpp
+    GAPI/src/Renderer.cpp
 )
+target_include_directories(GAPI PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/GAPI/include)
+
+if(WIN32)
+    target_link_libraries(GAPI PUBLIC gdi32)
+endif()
 
 # --------------------------------------------------
 # Sandbox UI
@@ -137,8 +114,7 @@ target_compile_options(KjarnRendererGDI
 add_library(KjarnSandboxUI STATIC
     Sandbox/UI/Rendering/UIDrawList.cpp
     Sandbox/UI/Rendering/Win32/GdiUIDrawBackend.cpp
- "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/include/Core/Physics.h")
-
+)
 add_library(Kjarn::SandboxUI ALIAS KjarnSandboxUI)
 
 target_include_directories(KjarnSandboxUI
@@ -154,17 +130,25 @@ target_link_libraries(KjarnSandboxUI
         user32
 )
 
-target_compile_options(KjarnSandboxUI
-    PRIVATE ${KJARN_COMPILE_OPTIONS}
-)
+target_compile_options(KjarnSandboxUI PRIVATE ${KJARN_COMPILE_OPTIONS})
+
+# --------------------------------------------------
+# Tests
+# --------------------------------------------------
+
+add_executable(GapiMathTest Tests/test_math.cpp)
+target_link_libraries(GapiMathTest PRIVATE GAPI)
+
+add_executable(GapiRasterizerTest Tests/RasterizerTest.cpp)
+target_link_libraries(GapiRasterizerTest PRIVATE GAPI)
 
 # --------------------------------------------------
 # Sandbox Application
 # --------------------------------------------------
 
-add_executable(KjarnSandbox
-    Sandbox/main.cpp
- "Core/include/Core/Scene/Scene.h"  "Core/include/Core/Scene/EntityId.h" "Core/include/Core/Scene/Transform.h" "Core/src/Scene/Scene.cpp" "Core/include/Core/Physics.h")
+add_executable(KjarnSandbox Sandbox/main.cpp)
+
+target_include_directories(KjarnSandbox PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/GAPI/include)
 
 target_link_libraries(KjarnSandbox
     PRIVATE
@@ -172,8 +156,7 @@ target_link_libraries(KjarnSandbox
         Kjarn::PlatformWin32
         Kjarn::RendererGDI
         Kjarn::SandboxUI
+        GAPI
 )
 
-target_compile_options(KjarnSandbox
-    PRIVATE ${KJARN_COMPILE_OPTIONS}
-)
+target_compile_options(KjarnSandbox PRIVATE ${KJARN_COMPILE_OPTIONS})
