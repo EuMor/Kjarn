@@ -3,14 +3,20 @@
 
 namespace Renderer::Win32
 {
-    GdiRenderer::GdiRenderer(HWND windowHandle)
-        : m_hwnd(windowHandle)
+    GdiRenderer::GdiRenderer(HDC backBufferDC, int width, int height)
+        : m_width(width), m_height(height)
     {
+        m_memDC = CreateCompatibleDC(backBufferDC);
+        m_memBitmap = CreateCompatibleBitmap(backBufferDC, width, height);
+        m_oldBitmap = (HBITMAP)SelectObject(m_memDC, m_memBitmap);
     }
 
-    GdiRenderer::~GdiRenderer()
-    {
-        ReleaseBackBuffer();
+    GdiRenderer::~GdiRenderer() {
+        if (m_memDC) {
+            SelectObject(m_memDC, m_oldBitmap);
+            DeleteObject(m_memBitmap);
+            DeleteDC(m_memDC);
+        }
     }
 
     void GdiRenderer::ReleaseBackBuffer()
@@ -33,101 +39,24 @@ namespace Renderer::Win32
         m_oldBitmap = nullptr;
     }
 
-    void GdiRenderer::BeginFrame()
-    {
-        m_frameReady = false;
-
-        if (m_hwnd == nullptr)
-            return;
-
-        RECT rc{};
-
-        if (!GetClientRect(m_hwnd, &rc))
-            return;
-
-        const int width = rc.right - rc.left;
-        const int height = rc.bottom - rc.top;
-
-        if (width <= 0 || height <= 0)
-        {
-            m_width = width;
-            m_height = height;
-            ReleaseBackBuffer();
-            return;
-        }
-
-        const bool resizeRequired =
-            width != m_width ||
-            height != m_height ||
-            m_memDC == nullptr ||
-            m_memBitmap == nullptr;
-
-        if (resizeRequired)
-        {
-            ReleaseBackBuffer();
-
-            HDC windowDC = GetDC(m_hwnd);
-
-            if (windowDC == nullptr)
-                return;
-
-            HDC newDC = CreateCompatibleDC(windowDC);
-
-            if (newDC == nullptr)
-            {
-                ReleaseDC(m_hwnd, windowDC);
-                return;
-            }
-
-            HBITMAP newBitmap =
-                CreateCompatibleBitmap(windowDC, width, height);
-
-            if (newBitmap == nullptr)
-            {
-                DeleteDC(newDC);
-                ReleaseDC(m_hwnd, windowDC);
-                return;
-            }
-
-            HGDIOBJ previousObject =
-                SelectObject(newDC, newBitmap);
-
-            if (previousObject == nullptr ||
-                previousObject == HGDI_ERROR)
-            {
-                DeleteObject(newBitmap);
-                DeleteDC(newDC);
-                ReleaseDC(m_hwnd, windowDC);
-                return;
-            }
-
-            m_memDC = newDC;
-            m_memBitmap = newBitmap;
-            m_oldBitmap = static_cast<HBITMAP>(previousObject);
-
-            m_width = width;
-            m_height = height;
-
-            ReleaseDC(m_hwnd, windowDC);
-        }
-
-        HBRUSH backgroundBrush =
-            CreateSolidBrush(RGB(40, 44, 52));
-
-        if (backgroundBrush == nullptr)
-            return;
-
-        RECT fullRect{ 0, 0, m_width, m_height };
-
-        const int fillResult =
-            FillRect(m_memDC, &fullRect, backgroundBrush);
-
-        DeleteObject(backgroundBrush);
-
-        if (fillResult == 0)
-            return;
-
+    void GdiRenderer::BeginFrame() {
         m_frameReady = true;
+        // Заливаем фон (тёмный)
+        HBRUSH bgBrush = CreateSolidBrush(RGB(20, 22, 26));
+        RECT rc = { 0, 0, m_width, m_height };
+        FillRect(m_memDC, &rc, bgBrush);
+        DeleteObject(bgBrush);
+    }
+    void GdiRenderer::EndFrame() {
+        m_frameReady = false;
+        // Ничего не делаем — копирование в окно делает Window::Present()
+    }
+
+    void GdiRenderer::Resize(int width, int height) {
+        if (width == m_width && height == m_height) return;
+        m_width = width;
+        m_height = height;
+        // Пересоздать буфер...
     }
 
     void GdiRenderer::DrawRect(
@@ -219,40 +148,7 @@ namespace Renderer::Win32
         DeleteObject(brush);
     }
 
-    void GdiRenderer::EndFrame()
-    {
-        if (!m_frameReady ||
-            m_hwnd == nullptr ||
-            m_memDC == nullptr)
-        {
-            return;
-        }
-
-        HDC windowDC = GetDC(m_hwnd);
-
-        if (windowDC == nullptr)
-        {
-            m_frameReady = false;
-            return;
-        }
-
-        BitBlt(
-            windowDC,
-            0,
-            0,
-            m_width,
-            m_height,
-            m_memDC,
-            0,
-            0,
-            SRCCOPY
-        );
-
-        ReleaseDC(m_hwnd, windowDC);
-
-        m_frameReady = false;
-    }
-
+    
     void GdiRenderer::DrawLine(const Core::Camera& camera, float x1, float y1, float x2, float y2, Core::Color color) {
         float sx1, sy1, sx2, sy2;
         camera.WorldToScreen(x1, y1, (float)m_width, (float)m_height, sx1, sy1);

@@ -14,5 +14,7 @@ namespace Core
 
         virtual int GetWidth() const = 0;
         virtual int GetHeight() const = 0;
+        virtual void* GetBackBufferHDC() = 0;  
+        virtual void PresentFrame() = 0;
     };
 }

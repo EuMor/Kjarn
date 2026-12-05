@@ -11,6 +11,9 @@ namespace Core
     class Window final : public IWindow
     {
     public:
+        HDC GetBackBufferDC();       // создать/обновить буфер и вернуть HDC
+        void Present();               // скопировать буфер на экран
+
         Window(
             const std::wstring& title,
             int width,
@@ -33,6 +36,9 @@ namespace Core
         int GetWidth() const override;
         int GetHeight() const override;
 
+        void* GetBackBufferHDC() override { return GetBackBufferDC(); }
+        void PresentFrame() override { Present(); }
+
     private:
         static LRESULT CALLBACK WindowProc(
             HWND hWnd,
@@ -47,5 +53,11 @@ namespace Core
         int m_height = 0;
 
         bool m_shouldClose = false;
+
+        HDC m_backBufferDC = nullptr;
+        HBITMAP m_backBufferBitmap = nullptr;
+        HBITMAP m_oldBitmap = nullptr;
+        int m_bufferWidth = 0;
+        int m_bufferHeight = 0;
     };
 }

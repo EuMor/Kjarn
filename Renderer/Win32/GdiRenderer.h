@@ -12,9 +12,12 @@ namespace Renderer::Win32
     class GdiRenderer final : public Core::IRenderer
     {
     public:
-        explicit GdiRenderer(HWND windowHandle);
+        explicit GdiRenderer(HDC backBufferDC, int width, int height);
         ~GdiRenderer() override;
 
+        
+        void Resize(int width, int height);
+        
         GdiRenderer(const GdiRenderer&) = delete;
         GdiRenderer& operator=(const GdiRenderer&) = delete;
 

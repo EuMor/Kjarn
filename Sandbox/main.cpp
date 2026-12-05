@@ -209,43 +209,38 @@ protected:
 
     void OnRender() override
     {
-
         auto& renderer = GetRenderer();
-        const float height = (float)renderer.GetHeight();
-        const float rightPanelWidth = std::min(280.0f, (float)renderer.GetWidth() * 0.30f);
-        const float rightPanelX = std::max(GetLeftPanelWidth(), (float)renderer.GetWidth() - rightPanelWidth);
+        auto* window = dynamic_cast<Core::Window*>(&GetWindow());
+        if (!window) return;
 
-        // === ТЕСТОВЫЙ 3D-РЕНДЕР ===
+        HDC backDC = window->GetBackBufferDC();
+
+        // 1. Начинаем кадр (заливка фона)
+        renderer.BeginFrame();
+
+        // 2. 3D-растеризатор — рисуем в буфер
         {
-            // Размер вьюпорта (между левой и правой панелями)
             int vpX = (int)GetLeftPanelWidth();
             int vpY = (int)TopBarHeight;
-            int vpW = (int)(rightPanelX - GetLeftPanelWidth());
-            int vpH = (int)(height - TopBarHeight - BottomBarHeight);
+            int vpW = (int)(window->GetWidth() - GetLeftPanelWidth() - std::min(280.0f, window->GetWidth() * 0.30f));
+            int vpH = (int)(window->GetHeight() - TopBarHeight - BottomBarHeight);
 
             m_softwareRasterizer.Resize(vpW, vpH);
             m_softwareRasterizer.Clear(GAPI::Color32(20, 22, 26));
 
-            // Простейший треугольник в screen space
             GAPI::ScreenVertex v0{ vpW * 0.5f, 50.0f, 0.5f, GAPI::Color32(255, 80, 80) };
             GAPI::ScreenVertex v1{ 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 255, 80) };
-            GAPI::ScreenVertex v2{ vpW - 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 80, 255) };
+            GAPI::ScreenVertex v2{ vpW - 50.0f, vpH - 50.0f, 0.5f, GAPI::Color32(80, 80, 80) };
 
             m_softwareRasterizer.FillTriangle(v0, v1, v2);
 
-            // Вывести в окно
-            // Нужен HDC — берём его из окна
-            HWND hwnd = m_hwnd;
-            HDC hdc = GetDC(hwnd);
-            if (hdc) {
-                // Сдвигаем вывод в область вьюпорта
-                SetViewportOrgEx(hdc, vpX, vpY, nullptr);
-                GAPI::BlitToWindow(hdc, m_softwareRasterizer);
-                SetViewportOrgEx(hdc, 0, 0, nullptr);
-                ReleaseDC(hwnd, hdc);
-            }
+            // Смещаем вьюпорт и блитим в буфер
+            SetViewportOrgEx(backDC, vpX, vpY, nullptr);
+            GAPI::BlitToWindow(backDC, m_softwareRasterizer);
+            SetViewportOrgEx(backDC, 0, 0, nullptr);
         }
 
+        // 3. 2D-сцена (сетка, тайлы, сущности)
         if (!m_showStartupMenu)
         {
             // 1. Отрисовка сетки
@@ -269,7 +264,7 @@ protected:
 
             // 2. Объекты
             const Core::Scene& activeScene = GetActiveScene();
-
+            const float height = (float)GetRenderer().GetHeight();
             // 2. Отрисовка Тайлмапа (земля, стены)
             const Core::Tilemap& tilemap = activeScene.GetTilemap();
             for (const auto& [key, tile] : tilemap.GetTiles())
@@ -394,9 +389,15 @@ protected:
 
         
 
+        // 4. UI (в тот же буфер)
         BuildEditorUI();
         m_uiBackend.Submit(m_uiDrawList);
 
+        // 5. Конец кадра
+        renderer.EndFrame();
+
+        // 6. Показ буфера на экране — ОДИН раз
+        window->Present();
         
     }
 
@@ -1546,7 +1547,8 @@ private:
 int main()
 {
     Core::Window window(L"Kjarn Sandbox", 1280, 800);
-    Renderer::Win32::GdiRenderer renderer(window.GetNativeHandle());
+    HDC backDC = window.GetBackBufferDC();
+    Renderer::Win32::GdiRenderer renderer(backDC, window.GetWidth(), window.GetHeight());
     Kjarn::UI::Win32::GdiUIDrawBackend uiBackend(renderer);
 
     SandboxApplication application(window, renderer, uiBackend, window.GetNativeHandle());

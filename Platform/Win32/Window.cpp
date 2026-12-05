@@ -30,6 +30,8 @@ int Core::Window::GetHeight() const
     return rc.bottom - rc.top;
 }
 
+
+
 namespace Core {
 
     namespace {
@@ -105,6 +107,50 @@ namespace Core {
         if (m_hwnd != nullptr) {
             DestroyWindow(m_hwnd);
             m_hwnd = nullptr;
+        }
+        if (m_backBufferDC) {
+            SelectObject(m_backBufferDC, m_oldBitmap);
+            DeleteObject(m_backBufferBitmap);
+            DeleteDC(m_backBufferDC);
+        }
+    }
+
+    HDC Core::Window::GetBackBufferDC()
+    {
+        int w = GetWidth();
+        int h = GetHeight();
+        if (w <= 0 || h <= 0) return nullptr;
+
+        if (m_backBufferDC == nullptr || w != m_bufferWidth || h != m_bufferHeight) {
+            HDC hdc = GetDC(m_hwnd);
+
+            if (m_backBufferDC) {
+                SelectObject(m_backBufferDC, m_oldBitmap);
+                DeleteObject(m_backBufferBitmap);
+                DeleteDC(m_backBufferDC);
+            }
+
+            m_backBufferDC = CreateCompatibleDC(hdc);
+            m_backBufferBitmap = CreateCompatibleBitmap(hdc, w, h);
+            m_oldBitmap = (HBITMAP)SelectObject(m_backBufferDC, m_backBufferBitmap);
+            m_bufferWidth = w;
+            m_bufferHeight = h;
+
+            ReleaseDC(m_hwnd, hdc);
+        }
+
+        return m_backBufferDC;
+    }
+
+    void Core::Window::Present()
+    {
+        if (m_backBufferDC == nullptr) return;
+
+        HDC hdc = GetDC(m_hwnd);
+        if (hdc) {
+            BitBlt(hdc, 0, 0, m_bufferWidth, m_bufferHeight,
+                m_backBufferDC, 0, 0, SRCCOPY);
+            ReleaseDC(m_hwnd, hdc);
         }
     }
 
