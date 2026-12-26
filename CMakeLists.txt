@@ -30,7 +30,7 @@ add_library(KjarnCore STATIC
     Core/src/Camera.cpp
     Core/src/Scene/Scene.cpp
     Core/src/Scene/SceneSerializer.cpp
-)
+ "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 add_library(Kjarn::Core ALIAS KjarnCore)
 
 target_include_directories(KjarnCore
@@ -48,7 +48,7 @@ target_compile_options(KjarnCore PRIVATE ${KJARN_COMPILE_OPTIONS})
 add_library(KjarnPlatformWin32 STATIC
     Platform/Win32/Window.cpp
     Platform/Win32/Input.cpp
-)
+ "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 add_library(Kjarn::PlatformWin32 ALIAS KjarnPlatformWin32)
 
 target_include_directories(KjarnPlatformWin32
@@ -73,7 +73,7 @@ target_compile_options(KjarnPlatformWin32 PRIVATE ${KJARN_COMPILE_OPTIONS})
 
 add_library(KjarnRendererGDI STATIC
     Renderer/Win32/GdiRenderer.cpp
-)
+ "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 add_library(Kjarn::RendererGDI ALIAS KjarnRendererGDI)
 
 target_include_directories(KjarnRendererGDI
@@ -100,7 +100,7 @@ target_compile_options(KjarnRendererGDI PRIVATE ${KJARN_COMPILE_OPTIONS})
 add_library(GAPI STATIC
     GAPI/src/Rasterizer.cpp
     GAPI/src/Renderer.cpp
-)
+ "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 target_include_directories(GAPI PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/GAPI/include)
 
 if(WIN32)
@@ -114,7 +114,7 @@ endif()
 add_library(KjarnSandboxUI STATIC
     Sandbox/UI/Rendering/UIDrawList.cpp
     Sandbox/UI/Rendering/Win32/GdiUIDrawBackend.cpp
-)
+ "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 add_library(Kjarn::SandboxUI ALIAS KjarnSandboxUI)
 
 target_include_directories(KjarnSandboxUI
@@ -136,17 +136,17 @@ target_compile_options(KjarnSandboxUI PRIVATE ${KJARN_COMPILE_OPTIONS})
 # Tests
 # --------------------------------------------------
 
-add_executable(GapiMathTest Tests/test_math.cpp)
+add_executable(GapiMathTest Tests/test_math.cpp "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 target_link_libraries(GapiMathTest PRIVATE GAPI)
 
-add_executable(GapiRasterizerTest Tests/RasterizerTest.cpp)
+add_executable(GapiRasterizerTest Tests/RasterizerTest.cpp "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 target_link_libraries(GapiRasterizerTest PRIVATE GAPI)
 
 # --------------------------------------------------
 # Sandbox Application
 # --------------------------------------------------
 
-add_executable(KjarnSandbox Sandbox/main.cpp)
+add_executable(KjarnSandbox Sandbox/main.cpp "Sandbox/Editor/Core/EditorViewport.h" "Renderer/Win32/ScopedGdiState.h")
 
 target_include_directories(KjarnSandbox PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/GAPI/include)
 

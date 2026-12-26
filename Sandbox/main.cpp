@@ -15,9 +15,12 @@
 #include "Platform/Win32/Input.h"
 
 #include "Renderer/Win32/GdiRenderer.h"
+#include "Renderer/Win32/ScopedGdiState.h"
 
 #include "Sandbox/UI/Rendering/UIDrawList.h"
 #include "Sandbox/UI/Rendering/Win32/GdiUIDrawBackend.h"
+
+#include "Sandbox/Editor/Core/EditorViewport.h"
 
 #include "Core/Physics.h"
 
@@ -258,239 +261,239 @@ protected:
         if (!backDC)
             return;
 
+        const auto viewport = GetViewport();
+
         // GAPI test viewport.
-        if (!m_showStartupMenu)
+        if (!m_showStartupMenu && viewport.IsValid())
         {
-            const int vpX =
-                static_cast<int>(GetLeftPanelWidth());
+            const int vpW = viewport.width;
+            const int vpH = viewport.height;
 
-            const int vpY =
-                static_cast<int>(TopBarHeight);
+            m_softwareRasterizer.Resize(vpW, vpH);
 
-            const int vpW = static_cast<int>(
-                renderer.GetWidth()
-                - GetLeftPanelWidth()
-                - std::min(
-                    280.0f,
-                    renderer.GetWidth() * 0.30f
-                )
-                );
+            m_softwareRasterizer.Clear(
+                GAPI::Color32(20, 22, 26)
+            );
 
-            const int vpH = static_cast<int>(
-                renderer.GetHeight()
-                - TopBarHeight
-                - BottomBarHeight
-                );
+            const GAPI::ScreenVertex v0{
+                vpW * 0.5f,
+                vpH * 0.15f,
+                0.5f,
+                GAPI::Color32(255, 80, 80)
+            };
 
-            if (vpW > 0 && vpH > 0)
+            const GAPI::ScreenVertex v1{
+                vpW * 0.15f,
+                vpH * 0.85f,
+                0.5f,
+                GAPI::Color32(80, 255, 80)
+            };
+
+            const GAPI::ScreenVertex v2{
+                vpW * 0.85f,
+                vpH * 0.85f,
+                0.5f,
+                GAPI::Color32(80, 80, 255)
+            };
+
+            m_softwareRasterizer.FillTriangle(
+                v0, v1, v2
+            );
+
+            Renderer::Win32::ScopedGdiState state(backDC);
+
+            if (state.IsValid())
             {
-                m_softwareRasterizer.Resize(vpW, vpH);
-
-                m_softwareRasterizer.Clear(
-                    GAPI::Color32(20, 22, 26)
+                const int clipResult = IntersectClipRect(
+                    backDC,
+                    viewport.x,
+                    viewport.y,
+                    viewport.Right(),
+                    viewport.Bottom()
                 );
 
-                GAPI::ScreenVertex v0{
-                    vpW * 0.5f,
-                    vpH * 0.15f,
-                    0.5f,
-                    GAPI::Color32(255, 80, 80)
-                };
-
-                GAPI::ScreenVertex v1{
-                    vpW * 0.15f,
-                    vpH * 0.85f,
-                    0.5f,
-                    GAPI::Color32(80, 255, 80)
-                };
-
-                GAPI::ScreenVertex v2{
-                    vpW * 0.85f,
-                    vpH * 0.85f,
-                    0.5f,
-                    GAPI::Color32(80, 80, 255)
-                };
-
-                m_softwareRasterizer.FillTriangle(
-                    v0, v1, v2
-                );
-
-                const int savedDC = SaveDC(backDC);
-
-                if (savedDC != 0)
+                if (clipResult != ERROR &&
+                    clipResult != NULLREGION)
                 {
-                    IntersectClipRect(
+                    if (SetViewportOrgEx(
                         backDC,
-                        vpX,
-                        vpY,
-                        vpX + vpW,
-                        vpY + vpH
-                    );
-
-                    SetViewportOrgEx(
-                        backDC,
-                        vpX,
-                        vpY,
+                        viewport.x,
+                        viewport.y,
                         nullptr
-                    );
-
-                    GAPI::BlitToWindow(
-                        backDC,
-                        m_softwareRasterizer
-                    );
-
-                    RestoreDC(backDC, savedDC);
+                    ))
+                    {
+                        GAPI::BlitToWindow(
+                            backDC,
+                            m_softwareRasterizer
+                        );
+                    }
                 }
             }
         }
 
         // 3. 2D-сцена (сетка, тайлы, сущности)
-        if (!m_showStartupMenu)
+        if (!m_showStartupMenu && viewport.IsValid())
         {
-            // 1. Отрисовка сетки
-            const Core::Color gridColor(60, 60, 60);
-            float halfW = (renderer.GetWidth() / 2.0f) / m_camera.zoom;
-            float halfH = (renderer.GetHeight() / 2.0f) / m_camera.zoom;
-            float left = m_camera.x - halfW;
-            float right = m_camera.x + halfW;
-            float top = m_camera.y - halfH;
-            float bottom = m_camera.y + halfH;
+            Renderer::Win32::ScopedGdiState state(backDC);
 
-            int startX = (int)std::floor(left / CellSize) * (int)CellSize;
-            int endX = (int)std::ceil(right / CellSize) * (int)CellSize;
-            int startY = (int)std::floor(top / CellSize) * (int)CellSize;
-            int endY = (int)std::ceil(bottom / CellSize) * (int)CellSize;
-
-            for (int x = startX; x <= endX; x += (int)CellSize) renderer.DrawLine(m_camera, (float)x, top, (float)x, bottom, gridColor);
-            for (int y = startY; y <= endY; y += (int)CellSize) renderer.DrawLine(m_camera, left, (float)y, right, (float)y, gridColor);
-
-
-
-            // 2. Объекты
-            const Core::Scene& activeScene = GetActiveScene();
-            const float height = (float)GetRenderer().GetHeight();
-            // 2. Отрисовка Тайлмапа (земля, стены)
-            const Core::Tilemap& tilemap = activeScene.GetTilemap();
-            for (const auto& [key, tile] : tilemap.GetTiles())
+            if (state.IsValid())
             {
-                int cx, cy;
-                Core::Tilemap::UnpackKey(key, cx, cy);
+                const int clipResult = IntersectClipRect(
+                    backDC,
+                    viewport.x,
+                    viewport.y,
+                    viewport.Right(),
+                    viewport.Bottom()
+                );
 
-                float worldX = cx * CellSize + 5.0f; // +5 для центрирования в клетке
-                float worldY = cy * CellSize + 5.0f;
-                float size = CellSize - 10.0f;
+                if (clipResult != ERROR &&
+                    clipResult != NULLREGION)
+                {
+                    // 1. Отрисовка сетки
+                    const Core::Color gridColor(60, 60, 60);
+                    float halfW = (renderer.GetWidth() / 2.0f) / m_camera.zoom;
+                    float halfH = (renderer.GetHeight() / 2.0f) / m_camera.zoom;
+                    float left = m_camera.x - halfW;
+                    float right = m_camera.x + halfW;
+                    float top = m_camera.y - halfH;
+                    float bottom = m_camera.y + halfH;
 
-                // Базовая отрисовка
-                renderer.DrawRect(m_camera, worldX, worldY, size, size, tile.color);
+                    int startX = (int)std::floor(left / CellSize) * (int)CellSize;
+                    int endX = (int)std::ceil(right / CellSize) * (int)CellSize;
+                    int startY = (int)std::floor(top / CellSize) * (int)CellSize;
+                    int endY = (int)std::ceil(bottom / CellSize) * (int)CellSize;
 
-                // Отрисовка паттернов (детализация)
-                if (tile.pattern == Core::TilePattern::Grass) {
-                    // Темно-зеленые травинки (контрастнее)
-                    renderer.DrawRect(m_camera, worldX + 20, worldY + 30, 4, 15, Core::Color(20, 80, 20));
-                    renderer.DrawRect(m_camera, worldX + 50, worldY + 60, 4, 15, Core::Color(20, 80, 20));
+                    for (int x = startX; x <= endX; x += (int)CellSize) renderer.DrawLine(m_camera, (float)x, top, (float)x, bottom, gridColor);
+                    for (int y = startY; y <= endY; y += (int)CellSize) renderer.DrawLine(m_camera, left, (float)y, right, (float)y, gridColor);
+
+
+
+                    // 2. Объекты
+                    const Core::Scene& activeScene = GetActiveScene();
+                    const float height = (float)GetRenderer().GetHeight();
+                    // 2. Отрисовка Тайлмапа (земля, стены)
+                    const Core::Tilemap& tilemap = activeScene.GetTilemap();
+                    for (const auto& [key, tile] : tilemap.GetTiles())
+                    {
+                        int cx, cy;
+                        Core::Tilemap::UnpackKey(key, cx, cy);
+
+                        float worldX = cx * CellSize + 5.0f; // +5 для центрирования в клетке
+                        float worldY = cy * CellSize + 5.0f;
+                        float size = CellSize - 10.0f;
+
+                        // Базовая отрисовка
+                        renderer.DrawRect(m_camera, worldX, worldY, size, size, tile.color);
+
+                        // Отрисовка паттернов (детализация)
+                        if (tile.pattern == Core::TilePattern::Grass) {
+                            // Темно-зеленые травинки (контрастнее)
+                            renderer.DrawRect(m_camera, worldX + 20, worldY + 30, 4, 15, Core::Color(20, 80, 20));
+                            renderer.DrawRect(m_camera, worldX + 50, worldY + 60, 4, 15, Core::Color(20, 80, 20));
+                        }
+                        else if (tile.pattern == Core::TilePattern::Stone) {
+                            // Темные трещины
+                            renderer.DrawRect(m_camera, worldX + 40, worldY + 10, 3, 40, Core::Color(40, 40, 40));
+                            renderer.DrawRect(m_camera, worldX + 10, worldY + 50, 20, 3, Core::Color(40, 40, 40));
+                        }
+                        else if (tile.pattern == Core::TilePattern::Water) {
+                            // Светлые блики (волны)
+                            renderer.DrawRect(m_camera, worldX + 15, worldY + 25, 25, 3, Core::Color(120, 120, 255));
+                            renderer.DrawRect(m_camera, worldX + 55, worldY + 65, 25, 3, Core::Color(120, 120, 255));
+                        }
+                    }
+
+                    // Превью RectBrush
+                    if (m_currentTool == EditorTool::RectBrush && m_isRectPainting) {
+                        float mouseX, mouseY;
+                        Core::Input::GetMousePosition(mouseX, mouseY);
+                        float worldX, worldY;
+                        m_camera.ScreenToWorld(mouseX, mouseY, (float)renderer.GetWidth(), (float)renderer.GetHeight(), worldX, worldY);
+
+                        int endX = (int)std::floor(worldX / CellSize);
+                        int endY = (int)std::floor(worldY / CellSize);
+
+                        int minX = std::min(m_rectStartX, endX) * (int)CellSize;
+                        int maxX = (std::max(m_rectStartX, endX) + 1) * (int)CellSize;
+                        int minY = std::min(m_rectStartY, endY) * (int)CellSize;
+                        int maxY = (std::max(m_rectStartY, endY) + 1) * (int)CellSize;
+
+                        Core::Color previewColor(85, 145, 220);
+                        float t = 3.0f / m_camera.zoom;
+
+                        renderer.DrawRect(m_camera, (float)minX, (float)minY, (float)(maxX - minX), t, previewColor);
+                        renderer.DrawRect(m_camera, (float)minX, (float)(maxY)-t, (float)(maxX - minX), t, previewColor);
+                        renderer.DrawRect(m_camera, (float)minX, (float)minY, t, (float)(maxY - minY), previewColor);
+                        renderer.DrawRect(m_camera, (float)(maxX)-t, (float)minY, t, (float)(maxY - minY), previewColor);
+                    }
+
+                    // 3. Отрисовка Сущностей (с сортировкой по Y)
+                    // Создаем временный массив указателей и сортируем его
+                    std::vector<const Core::Entity*> sortedEntities;
+                    for (const auto& entity : activeScene.GetEntities()) {
+                        sortedEntities.push_back(&entity);
+                    }
+
+                    // Сортируем: кто выше по экрану (меньше Y), тот рисуется раньше (сзади)
+                    std::sort(sortedEntities.begin(), sortedEntities.end(),
+                        [](const Core::Entity* a, const Core::Entity* b) {
+                            if (a->zIndex != b->zIndex) return a->zIndex < b->zIndex;
+                            return a->transform.position.y < b->transform.position.y;
+                        });
+
+                    // Отрисовываем в отсортированном порядке
+                    for (const auto* entity : sortedEntities)
+                    {
+                        if (entity->shape == Core::ShapeType::Circle) {
+                            renderer.DrawCircle(m_camera, entity->transform.position.x, entity->transform.position.y, entity->width, entity->height, entity->color);
+                        }
+                        else if (entity->shape == Core::ShapeType::Triangle) {
+                            renderer.DrawTriangle(m_camera, entity->transform.position.x, entity->transform.position.y, entity->width, entity->height, entity->color);
+                        }
+                        else {
+                            renderer.DrawRect(m_camera, entity->transform.position.x, entity->transform.position.y, entity->width, entity->height, entity->color);
+                        }
+                    }
+
+                    // 4. Подсветка
+                    for (Core::EntityId id : m_selectedEntityIds)
+                    {
+                        const Core::Entity* selected = m_scene.FindEntity(id);
+                        if (selected != nullptr) {
+                            float x = selected->transform.position.x;
+                            float y = selected->transform.position.y;
+                            float w = selected->width;
+                            float h = selected->height;
+                            Core::Color selColor(85, 145, 220); // Синий цвет
+                            float t = 2.0f / m_camera.zoom; // Толщина рамки 2 пикселя на экране
+
+                            // Рисуем рамку (4 прямоугольника по краям)
+                            renderer.DrawRect(m_camera, x, y, w, t, selColor); // Верх
+                            renderer.DrawRect(m_camera, x, y + h - t, w, t, selColor); // Низ
+                            renderer.DrawRect(m_camera, x, y, t, h, selColor); // Лево
+                            renderer.DrawRect(m_camera, x + w - t, y, t, h, selColor); // Право
+                        }
+                    }
+
+                    // 4. Рамка выделения (теперь в МИРОВЫХ координатах)
+                    if (m_isMarqueeSelecting)
+                    {
+                        float minX = std::min(m_marqueeStartWorldX, m_marqueeCurrentWorldX);
+                        float maxX = std::max(m_marqueeStartWorldX, m_marqueeCurrentWorldX);
+                        float minY = std::min(m_marqueeStartWorldY, m_marqueeCurrentWorldY);
+                        float maxY = std::max(m_marqueeStartWorldY, m_marqueeCurrentWorldY);
+
+                        Core::Color marqueeColor(85, 145, 220);
+                        float t = 2.0f / m_camera.zoom; // Толщина рамки 2 пикселя на экране
+
+                        renderer.DrawRect(m_camera, minX, minY, maxX - minX, t, marqueeColor); // Верх
+                        renderer.DrawRect(m_camera, minX, maxY - t, maxX - minX, t, marqueeColor); // Низ
+                        renderer.DrawRect(m_camera, minX, minY, t, maxY - minY, marqueeColor); // Лево
+                        renderer.DrawRect(m_camera, maxX - t, minY, t, maxY - minY, marqueeColor); // Право
+                    }
                 }
-                else if (tile.pattern == Core::TilePattern::Stone) {
-                    // Темные трещины
-                    renderer.DrawRect(m_camera, worldX + 40, worldY + 10, 3, 40, Core::Color(40, 40, 40));
-                    renderer.DrawRect(m_camera, worldX + 10, worldY + 50, 20, 3, Core::Color(40, 40, 40));
-                }
-                else if (tile.pattern == Core::TilePattern::Water) {
-                    // Светлые блики (волны)
-                    renderer.DrawRect(m_camera, worldX + 15, worldY + 25, 25, 3, Core::Color(120, 120, 255));
-                    renderer.DrawRect(m_camera, worldX + 55, worldY + 65, 25, 3, Core::Color(120, 120, 255));
-                }
-            }
-
-            // Превью RectBrush
-            if (m_currentTool == EditorTool::RectBrush && m_isRectPainting) {
-                float mouseX, mouseY;
-                Core::Input::GetMousePosition(mouseX, mouseY);
-                float worldX, worldY;
-                m_camera.ScreenToWorld(mouseX, mouseY, (float)renderer.GetWidth(), (float)renderer.GetHeight(), worldX, worldY);
-
-                int endX = (int)std::floor(worldX / CellSize);
-                int endY = (int)std::floor(worldY / CellSize);
-
-                int minX = std::min(m_rectStartX, endX) * (int)CellSize;
-                int maxX = (std::max(m_rectStartX, endX) + 1) * (int)CellSize;
-                int minY = std::min(m_rectStartY, endY) * (int)CellSize;
-                int maxY = (std::max(m_rectStartY, endY) + 1) * (int)CellSize;
-
-                Core::Color previewColor(85, 145, 220);
-                float t = 3.0f / m_camera.zoom;
-
-                renderer.DrawRect(m_camera, (float)minX, (float)minY, (float)(maxX - minX), t, previewColor);
-                renderer.DrawRect(m_camera, (float)minX, (float)(maxY)-t, (float)(maxX - minX), t, previewColor);
-                renderer.DrawRect(m_camera, (float)minX, (float)minY, t, (float)(maxY - minY), previewColor);
-                renderer.DrawRect(m_camera, (float)(maxX)-t, (float)minY, t, (float)(maxY - minY), previewColor);
-            }
-
-            // 3. Отрисовка Сущностей (с сортировкой по Y)
-            // Создаем временный массив указателей и сортируем его
-            std::vector<const Core::Entity*> sortedEntities;
-            for (const auto& entity : activeScene.GetEntities()) {
-                sortedEntities.push_back(&entity);
-            }
-
-            // Сортируем: кто выше по экрану (меньше Y), тот рисуется раньше (сзади)
-            std::sort(sortedEntities.begin(), sortedEntities.end(),
-                [](const Core::Entity* a, const Core::Entity* b) {
-                    if (a->zIndex != b->zIndex) return a->zIndex < b->zIndex;
-                    return a->transform.position.y < b->transform.position.y;
-                });
-
-            // Отрисовываем в отсортированном порядке
-            for (const auto* entity : sortedEntities)
-            {
-                if (entity->shape == Core::ShapeType::Circle) {
-                    renderer.DrawCircle(m_camera, entity->transform.position.x, entity->transform.position.y, entity->width, entity->height, entity->color);
-                }
-                else if (entity->shape == Core::ShapeType::Triangle) {
-                    renderer.DrawTriangle(m_camera, entity->transform.position.x, entity->transform.position.y, entity->width, entity->height, entity->color);
-                }
-                else {
-                    renderer.DrawRect(m_camera, entity->transform.position.x, entity->transform.position.y, entity->width, entity->height, entity->color);
-                }
-            }
-
-            // 4. Подсветка
-            for (Core::EntityId id : m_selectedEntityIds)
-            {
-                const Core::Entity* selected = m_scene.FindEntity(id);
-                if (selected != nullptr) {
-                    float x = selected->transform.position.x;
-                    float y = selected->transform.position.y;
-                    float w = selected->width;
-                    float h = selected->height;
-                    Core::Color selColor(85, 145, 220); // Синий цвет
-                    float t = 2.0f / m_camera.zoom; // Толщина рамки 2 пикселя на экране
-
-                    // Рисуем рамку (4 прямоугольника по краям)
-                    renderer.DrawRect(m_camera, x, y, w, t, selColor); // Верх
-                    renderer.DrawRect(m_camera, x, y + h - t, w, t, selColor); // Низ
-                    renderer.DrawRect(m_camera, x, y, t, h, selColor); // Лево
-                    renderer.DrawRect(m_camera, x + w - t, y, t, h, selColor); // Право
-                }
-            }
-
-            // 4. Рамка выделения (теперь в МИРОВЫХ координатах)
-            if (m_isMarqueeSelecting)
-            {
-                float minX = std::min(m_marqueeStartWorldX, m_marqueeCurrentWorldX);
-                float maxX = std::max(m_marqueeStartWorldX, m_marqueeCurrentWorldX);
-                float minY = std::min(m_marqueeStartWorldY, m_marqueeCurrentWorldY);
-                float maxY = std::max(m_marqueeStartWorldY, m_marqueeCurrentWorldY);
-
-                Core::Color marqueeColor(85, 145, 220);
-                float t = 2.0f / m_camera.zoom; // Толщина рамки 2 пикселя на экране
-
-                renderer.DrawRect(m_camera, minX, minY, maxX - minX, t, marqueeColor); // Верх
-                renderer.DrawRect(m_camera, minX, maxY - t, maxX - minX, t, marqueeColor); // Низ
-                renderer.DrawRect(m_camera, minX, minY, t, maxY - minY, marqueeColor); // Лево
-                renderer.DrawRect(m_camera, maxX - t, minY, t, maxY - minY, marqueeColor); // Право
             }
         }
-
         
 
         BuildEditorUI();
@@ -526,6 +529,20 @@ private:
     float m_gravity = 1500.0f;
 
     float GetLeftPanelWidth() const { return std::min(220.0f, GetRenderer().GetWidth() * 0.25f); }
+    float GetRightPanelWidth() const { return std::min(280.0f, GetRenderer().GetWidth() * 0.30f); }
+
+    Kjarn::Editor::EditorViewport GetViewport() const
+    {
+        return Kjarn::Editor::EditorViewport::Calculate(
+            GetRenderer().GetWidth(),
+            GetRenderer().GetHeight(),
+            GetLeftPanelWidth(),
+            GetRightPanelWidth(),
+            TopBarHeight,
+            BottomBarHeight
+        );
+    }
+
     float GetHierarchyStartY() const { return TopBarHeight + 32.0f + 8.0f; }
 
     float m_hierarchyScroll = 0.0f;
@@ -641,7 +658,19 @@ private:
         return std::min((std::size_t)(availableHeight / HierarchyRowHeight), m_hierarchyEntityIds.size());
     }
 
-    bool IsMouseOverViewport(float mouseX, float mouseY) const
+
+    bool IsMouseOverViewport(
+        float mouseX,
+        float mouseY
+    ) const
+    {
+        if (m_showStartupMenu)
+            return false;
+
+        return GetViewport().Contains(mouseX, mouseY);
+    }
+
+    /*bool IsMouseOverViewport(float mouseX, float mouseY) const
     {
         const float width = (float)GetRenderer().GetWidth();
         const float height = (float)GetRenderer().GetHeight();
@@ -649,7 +678,7 @@ private:
         const float rightPanelWidth = std::min(280.0f, width * 0.30f);
         const float rightPanelX = std::max(leftPanelWidth, width - rightPanelWidth);
         return (mouseY >= TopBarHeight && mouseY <= height - BottomBarHeight && mouseX >= leftPanelWidth && mouseX <= rightPanelX);
-    }
+    }*/
 
     void SelectEntity(Core::EntityId id, bool additive)
     {
@@ -969,8 +998,9 @@ private:
         const float height = (float)GetRenderer().GetHeight();
 
         // --- ОБРАБОТКА ПРАВОЙ ПАНЕЛИ (Палитры) ---
-        const float rightPanelWidth = std::min(280.0f, width * 0.30f);
-        const float rightPanelX = std::max(GetLeftPanelWidth(), width - rightPanelWidth);
+        const float rightPanelX = static_cast<float>(GetViewport().Right());
+
+        const float rightPanelWidth = std::max(0.0f, width - rightPanelX);
         
         if (!Core::Input::IsLeftMouseButtonPressed()) return;
 
@@ -1345,9 +1375,11 @@ private:
         m_uiDrawList.Clear();
         const float width = (float)GetRenderer().GetWidth();
         const float height = (float)GetRenderer().GetHeight();
-        const float leftPanelWidth = GetLeftPanelWidth();
-        const float rightPanelWidth = std::min(280.0f, width * 0.30f);
-        const float rightPanelX = std::max(leftPanelWidth, width - rightPanelWidth);
+        const auto viewport = GetViewport();
+
+        const float leftPanelWidth = static_cast<float>(viewport.x);
+        const float rightPanelX = static_cast<float>(viewport.Right());
+        const float rightPanelWidth = std::max(0.0f, width - rightPanelX);
 
         const Kjarn::UI::UIColor panel{ 38, 41, 48, 255 }, panelHeader{ 46, 49, 57, 255 };
         const Kjarn::UI::UIColor border{ 65, 69, 78, 255 }, text{ 220, 223, 230, 255 };
